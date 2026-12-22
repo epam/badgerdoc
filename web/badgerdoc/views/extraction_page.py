@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from badgerdoc import permissions
 from badgerdoc.models import document, extraction, extraction_page
+from badgerdoc.pdf_review import PDF_EDIT_TAG
 from badgerdoc.views import _pagination
 from badgerdoc.views.extraction import (
     ExtractionFilter,
@@ -125,6 +126,11 @@ class UpdateExtractionPageSerializer(serializers.Serializer):
 
     def validate(self, attrs) -> dict:
         extraction_obj: extraction.Extraction = attrs.get("extraction")
+        if (
+            PDF_EDIT_TAG in (extraction_obj.tags or [])
+            and extraction_obj.created_by != self.context["request"].user
+        ):
+            raise PermissionDenied("Only the PDF draft owner can edit it.")
 
         if not extraction_obj.is_in_progress():
             raise serializers.ValidationError(
@@ -220,7 +226,9 @@ class ExtractionPageView(APIView):
     )
     def patch(self, request: Request) -> Response:
         try:
-            serializer = UpdateExtractionPageSerializer(data=request.data)
+            serializer = UpdateExtractionPageSerializer(
+                data=request.data, context={"request": request}
+            )
             serializer.is_valid(raise_exception=True)
 
             extraction_page_ = extraction_page.ExtractionPage.objects.filter(
@@ -258,6 +266,11 @@ def get_extraction_page_queryset(user: Any) -> Any:
 
     if not permissions.can_view_other_users_extractions(user):
         queryset = queryset.filter(extraction__created_by=user)
+    if not permissions.can_view_other_users_document(user):
+        queryset = queryset.exclude(
+            ~Q(extraction__document__uploaded_by=user),
+            extraction__tags=[PDF_EDIT_TAG],
+        )
 
     return queryset
 

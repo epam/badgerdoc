@@ -15,7 +15,9 @@ from rest_framework.views import APIView
 
 from badgerdoc import permissions
 from badgerdoc.models import document, extraction
+from badgerdoc.pdf_review import PDF_EDIT_TAG, review_snapshot
 from badgerdoc.views import _pagination
+from badgerdoc.views.document import get_document_queryset
 
 logger = logging.getLogger(__name__)
 
@@ -109,6 +111,20 @@ class CreateExtractionSerializer(serializers.ModelSerializer):
             "tags",
         ]
 
+    def validate(self, attrs):
+        tags = attrs.get("tags") or []
+        if PDF_EDIT_TAG in tags:
+            user = self.context["request"].user
+            if (
+                tags != [PDF_EDIT_TAG]
+                or attrs.get("status") != extraction.ExtractionStatus.STARTED
+                or not get_document_queryset(user)
+                .filter(pk=attrs["document"].pk, extension__iexact="pdf")
+                .exists()
+            ):
+                raise serializers.ValidationError("Invalid PDF draft.")
+        return attrs
+
     def create(self, validated_data: dict[str, Any]) -> extraction.Extraction:
         validated_data["created_by"] = self.context["request"].user
         return super().create(validated_data)
@@ -123,6 +139,26 @@ class UpdateExtractionSerializer(serializers.ModelSerializer):
     class Meta:
         model = extraction.Extraction
         fields = ["status", "comment", "tags"]
+
+    def validate(self, attrs):
+        review = self.instance
+        tags = attrs.get("tags", review.tags) or []
+        if PDF_EDIT_TAG in (review.tags or []) or PDF_EDIT_TAG in tags:
+            if (
+                tags != [PDF_EDIT_TAG]
+                or review.tags != tags
+                or not review.is_in_progress()
+                or not get_document_queryset(review.created_by)
+                .filter(pk=review.document_id)
+                .exists()
+            ):
+                raise serializers.ValidationError("Invalid PDF draft.")
+            if attrs.get("status") == extraction.ExtractionStatus.COMPLETED:
+                try:
+                    review_snapshot(review)
+                except ValueError as exc:
+                    raise serializers.ValidationError(str(exc)) from exc
+        return attrs
 
 
 @swagger_auto_schema(
@@ -178,6 +214,10 @@ def get_extraction_queryset(user: Any) -> Any:
 
     if not permissions.can_view_other_users_extractions(user):
         queryset = queryset.filter(created_by=user)
+    if not permissions.can_view_other_users_document(user):
+        queryset = queryset.exclude(
+            ~Q(document__uploaded_by=user), tags=[PDF_EDIT_TAG]
+        )
 
     return queryset
 
@@ -283,6 +323,11 @@ def list_extractions(request: Request) -> Response:
 
         filterset = ExtractionFilter(request.GET, queryset=queryset)
         queryset = filterset.qs
+        if request.GET.get("tags") == PDF_EDIT_TAG:
+            # A draft can be accepted well after a newer draft was opened.
+            queryset = queryset.filter(tags=[PDF_EDIT_TAG]).order_by(
+                "-updated_at", "-pk"
+            )
 
         page_obj = _pagination.badgerdoc_form_pagination(request, queryset)
 
@@ -413,6 +458,11 @@ class ExtractionView(APIView):
         extraction_obj = get_object_or_404(
             extraction.Extraction, id=extraction_id
         )
+        if extraction_obj.tags == [PDF_EDIT_TAG]:
+            get_object_or_404(
+                get_document_queryset(request.user),
+                pk=extraction_obj.document_id,
+            )
 
         if not (
             request.user == extraction_obj.created_by
