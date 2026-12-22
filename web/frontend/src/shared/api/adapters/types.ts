@@ -25,6 +25,7 @@ import {
   BadgerDocUploadResponse,
   GetAgentLogsParams,
   PageSource,
+  PdfLayout,
   Tag,
 } from '@/shared/api/badgerdoc/types'
 
@@ -153,17 +154,21 @@ export interface DocumentsAdapter {
   list(params?: DocumentsListParams): Promise<DocumentsListResponse>
   getById(id: string): Promise<Document>
   updateById(id: string, tags: string[], metadata: string): Promise<Document>
-  getPagesById(id: string): Promise<PageSource[]>
+  getPagesById(id: string, totalPages?: number): Promise<PageSource[]>
   /**
    * Returns PNG image page sources for the document, sourced from `/renditions/`.
    * Used as an explicit runtime fallback when tiled (DZI) rendering fails.
    */
   getPngPagesById(id: string): Promise<PageSource[]>
+  getPdfLayouts(id: string): Promise<Record<number, PdfLayout> | null>
+  downloadFilledPdf(id: string, extractionId: number): Promise<Blob>
   approve(id: string): Promise<Document>
   decline(id: string, reason?: string): Promise<Document>
 }
 
 export interface ExtractionsAdapter {
+  getAcceptedPdfId(documentId: string): Promise<number | null>
+  getPagesByExtractionId(id: number): Promise<BadgerDocExtractionPage[]>
   getLatestExtraction(documentId: string, tags?: string): Promise<BadgerDocExtractionPage[]>
   createExtraction(params: CreateExtractionParams): Promise<BadgerDocExtraction>
   createExtractionPage(params: CreateExtractionPageParams): Promise<BadgerDocExtractionPage>

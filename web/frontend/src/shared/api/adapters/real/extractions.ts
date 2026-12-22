@@ -1,5 +1,9 @@
 import type { BadgerDocExtraction, BadgerDocExtractionPage } from '../../badgerdoc'
-import type { BadgerDocExtractionPagesResponse } from '../../badgerdoc/types'
+import {
+  PDF_EDIT_TAG,
+  type BadgerDocExtractionsResponse,
+  type BadgerDocExtractionPagesResponse,
+} from '../../badgerdoc/types'
 import { badgerDocClient } from '../../badgerdoc/client'
 import {
   CreateExtractionPageParams,
@@ -9,6 +13,29 @@ import {
 } from '@/shared/api/adapters/types'
 
 export const realExtractionsAdapter: ExtractionsAdapter = {
+  async getAcceptedPdfId(documentId) {
+    const { data } = await badgerDocClient.get<BadgerDocExtractionsResponse>('/extractions/', {
+      params: { document_id: documentId, tags: PDF_EDIT_TAG, status: 'Completed', page_size: 1 },
+    })
+    return data.results.length ? Number(data.results[0].id) : null
+  },
+
+  async getPagesByExtractionId(id) {
+    const pages: BadgerDocExtractionPage[] = []
+    for (let page = 1; ; page++) {
+      const { data } = await badgerDocClient.get<BadgerDocExtractionPagesResponse>(
+        '/extraction-pages/',
+        {
+          params: { extraction_id: id, page, page_size: 20 },
+        }
+      )
+      if (data.results.some((row) => row.extraction_id !== id)) {
+        throw new Error('Inconsistent PDF version.')
+      }
+      pages.push(...data.results)
+      if (!data.next) return pages
+    }
+  },
   getLatestExtraction: async (
     documentId: string,
     tags?: string

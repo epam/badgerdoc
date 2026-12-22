@@ -12,6 +12,7 @@ import type {
   BadgerDocDocument,
   BadgerDocDocumentsResponse,
   PageSource,
+  PdfLayout,
 } from '../../badgerdoc/types'
 import { transformBadgerDocDocument } from '../../badgerdoc'
 import { logger } from '@/shared/logger'
@@ -98,15 +99,43 @@ export const realDocumentsAdapter: DocumentsAdapter = {
    * returns no DZI assets, PNG renditions are returned as a static fallback so
    * the document is still viewable read-only.
    */
-  getPagesById: async (id: string): Promise<PageSource[]> => {
+  getPagesById: async (id: string, totalPages = 1): Promise<PageSource[]> => {
     const dziUrls = await fetchDziPages(id)
-    if (dziUrls.length > 0) {
+    // Tiles can finish out of order. Never index a sparse DZI list by page.
+    if (dziUrls.length >= totalPages) {
       return dziUrls.map((url) => ({ type: 'dzi', url }))
     }
     return fetchPngRenditionPages(id)
   },
 
   getPngPagesById: (id: string): Promise<PageSource[]> => fetchPngRenditionPages(id),
+
+  async getPdfLayouts(id) {
+    const { data } = await badgerDocClient.get<BadgerDocDocument[]>(`/document/${id}/renditions/`)
+    const layouts: Record<number, PdfLayout> = {}
+    for (const { metadata } of data) {
+      const page = Number(metadata?.page)
+      const layout = metadata?.pdf_layout as PdfLayout | undefined
+      if (Number.isInteger(page) && page > 0 && layout && layouts[page]?.status !== 'failed') {
+        layouts[page] = layout
+      }
+    }
+    // Older conversions have images only. Keep them viewable without polling.
+    return data.length && !Object.keys(layouts).length ? null : layouts
+  },
+
+  async downloadFilledPdf(id, extractionId) {
+    const { data, status } = await badgerDocClient.get<Blob>(
+      `/document/${id}/extraction/${extractionId}/filled.pdf`,
+      { responseType: 'blob', validateStatus: (code) => code === 200 || code === 422 }
+    )
+    if (status === 422) {
+      const { error } = JSON.parse(await data.text())
+      throw new Error(error)
+    }
+    if (!data.size || data.type !== 'application/pdf') throw new Error('Filled PDF unavailable.')
+    return data
+  },
 
   approve: async (id: string): Promise<Document> => {
     const response = await apiClient.post<Document>(`/documents/${id}/approve`)

@@ -9,6 +9,8 @@ import {
 import { BadgerDocExtraction, BadgerDocExtractionPage } from '@/shared/api/badgerdoc'
 
 export const mockExtractionsAdapter: ExtractionsAdapter = {
+  getAcceptedPdfId: async () => null,
+  getPagesByExtractionId: async () => [],
   getLatestExtraction: async (
     _documentId: string,
     _tags?: string

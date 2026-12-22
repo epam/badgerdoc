@@ -44,16 +44,19 @@ export function useWorkspaceDocument(documentId: string) {
     queryKey: workspaceKeys.document(documentId),
     queryFn: (): Promise<Document> => adapter.documents.getById(documentId),
     enabled: !!documentId,
+    refetchInterval: ({ state: { data } }) =>
+      data?.extension?.toLowerCase() === 'pdf' && !data.metadata.total_pages ? 3000 : false,
   })
 }
 
-export function useDocumentPages(documentId: string) {
+export function useDocumentPages(documentId: string, totalPages = 1) {
   const adapter = getApiAdapter()
 
   return useQuery({
     queryKey: workspaceKeys.pages(documentId),
-    queryFn: (): Promise<PageSource[]> => adapter.documents.getPagesById(documentId),
+    queryFn: (): Promise<PageSource[]> => adapter.documents.getPagesById(documentId, totalPages),
     enabled: !!documentId,
+    refetchInterval: ({ state: { data } }) => (data && data.length < totalPages ? 2500 : false),
   })
 }
 interface UpdateDocumentMeta {

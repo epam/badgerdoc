@@ -110,7 +110,7 @@ export function transformBadgerDocDocument(
     type: docType as Document['type'],
     status: (bdDoc.status as Document['status']) || 'pending_review',
     pdfUrl,
-    pageCount: 1, // Unknown from BadgerDoc
+    pageCount: Number(rawMetadata.total_pages) || 1,
     metadata: rawMetadata,
     createdAt: bdDoc.created_at || new Date().toISOString(),
     updatedAt: bdDoc.updated_at || new Date().toISOString(),

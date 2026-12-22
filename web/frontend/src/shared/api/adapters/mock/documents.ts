@@ -104,6 +104,12 @@ export const mockDocumentsAdapter: DocumentsAdapter = {
     return []
   },
 
+  // The bundled demo pages have no original PDF or conversion metadata.
+  getPdfLayouts: async () => null,
+  downloadFilledPdf: async () => {
+    throw new Error('Native PDF export requires a converted PDF.')
+  },
+
   approve: async (id: string): Promise<Document> => {
     await delay(400)
     const index = documentsStore.findIndex((d) => d.id === id)

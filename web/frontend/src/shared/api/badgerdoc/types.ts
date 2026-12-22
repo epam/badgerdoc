@@ -91,6 +91,25 @@ export interface OverlayBox {
  */
 export type PageSource = { type: 'dzi'; url: string } | { type: 'image'; url: string }
 
+export const PDF_EDIT_TAG = 'pdf-edit'
+
+export interface PdfWord {
+  text: string
+  bbox: [number, number, number, number]
+  line: number
+  space?: boolean
+  field?: boolean
+}
+
+/** Coordinates in pixels of the rendered PNG, after cropping and rotation. */
+export interface PdfLayout {
+  status: 'ready' | 'failed'
+  width: number
+  height: number
+  rotation: 0 | 90 | 180 | 270
+  words: PdfWord[]
+}
+
 // =============================================================================
 // Document Types
 // =============================================================================
