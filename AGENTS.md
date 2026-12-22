@@ -85,6 +85,11 @@ Be extra careful around:
 
 ## Definition of Done
 
+For the in-place PDF editing assignment, the automated suite and every
+manual Playwright scenario in [the acceptance gate](docs/TASK-ACCEPTANCE.md)
+are mandatory. Do not report implementation success with any failing, skipped,
+blocked or unverified check. Include the evidence requested there.
+
 - The implementation matches existing patterns and keeps the change focused.
 - Relevant tests were added or updated for behavior changes.
 - Connected UI/API/mock layers were updated consistently.

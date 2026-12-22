@@ -28,6 +28,15 @@ test:
 test_specific:
 	docker compose exec web uv run python manage.py test $(TEST)
 
+PDF_EDIT_RUN = uv run --isolated --no-project --no-env-file --with-requirements acceptance/pdf_edit/requirements.txt
+
+.PHONY: test_pdf_edit pdf_edit_samples
+test_pdf_edit:
+	$(PDF_EDIT_RUN) python -m pytest -q acceptance/pdf_edit
+
+pdf_edit_samples:
+	$(PDF_EDIT_RUN) python acceptance/pdf_edit/samples.py
+
 build_frontend:
 	cd web/frontend && npm install
 	cd web/frontend && npm run build

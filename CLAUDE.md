@@ -27,6 +27,9 @@ docker compose exec web uv run python manage.py drf_create_token admin
 
 ### Tests
 
+For in-place PDF editing, follow the mandatory
+[acceptance gate](docs/TASK-ACCEPTANCE.md) before reporting success.
+
 ```bash
 # Django tests (requires running stack)
 make test
