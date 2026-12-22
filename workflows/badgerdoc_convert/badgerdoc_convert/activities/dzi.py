@@ -103,8 +103,8 @@ class DZIConverter:
                     page = source_document.metadata.get("page")
                     if page is None:
                         logger.warning(
-                            "Page on rendition metadata is not specified: %s",
-                            source_document.metadata,
+                            "Missing page number on rendition %s",
+                            source_document.id,
                         )
                         logger.warning("Setting default page")
                         page = 1
@@ -120,7 +120,7 @@ class DZIConverter:
                         tile_buffer,
                     )
 
-                    logger.info("Uploaded tile: %s", uploaded_doc)
+                    logger.info("Uploaded tile: %s", uploaded_doc.id)
 
                     tile_data.append(
                         TileData(
@@ -167,7 +167,7 @@ class DZIConverter:
         )
 
         existing_docs = await document.badgerdoc_list_documents(list_request)
-        logger.info("Found documents: %s", existing_docs)
+        logger.info("Found documents: %s", existing_docs.count)
 
         for existing_doc in existing_docs.documents:
             logger.info("Deleting existing DZI document: %s", existing_doc.id)
@@ -190,8 +190,8 @@ class DZIConverter:
         page = source_document.metadata.get("page")
         if page is None:
             logger.warning(
-                "Page on rendition metadata is not specified: %s",
-                source_document.metadata,
+                "Missing page number on rendition %s",
+                source_document.id,
             )
             logger.warning("Setting default page")
             page = 1

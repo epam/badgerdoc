@@ -154,7 +154,7 @@ async def badgerdoc_update_document(
     document_id: int, updates: BadgerdocDocument
 ) -> BadgerdocDocument:
     """Update a document by id (partial update) and return the updated document."""
-    logger.info("Updating document %s with: %s", document_id, updates)
+    logger.info("Updating document %s", document_id)
 
     try:
         endpoint = f"/badgerdoc/document/{document_id}/"

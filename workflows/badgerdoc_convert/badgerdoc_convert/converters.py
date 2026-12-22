@@ -74,7 +74,7 @@ class BadgerdocDZIConvertWorkflow:
             ),
             retry_policy=retry_policy,
         )
-        logger.info("Got document: %s:", current_document)
+        logger.info("Got document: %s", current_document.id)
         logger.info(
             "Checking if tag rendition present in tags: %s",
             current_document.tags,

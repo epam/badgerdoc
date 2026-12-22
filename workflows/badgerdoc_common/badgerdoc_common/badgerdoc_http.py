@@ -13,6 +13,10 @@ BADGERDOC_TOKEN = os.environ.get("BADGERDOC_TOKEN", "")
 class BadgerdocAPIError(aiohttp.ClientResponseError):
     """Base class for Badgerdoc API response errors."""
 
+    def __str__(self) -> str:
+        # aiohttp's default message includes the full signed download URL.
+        return f"{self.message} (HTTP {self.status})"
+
 
 class BadgerdocDoesNotExist(BadgerdocAPIError):
     """Raised when the requested resource does not exist (HTTP 404)."""
@@ -28,11 +32,10 @@ class BadgerdocInternalError(BadgerdocAPIError):
 
 def _raise_mapped_response_error(
     response: aiohttp.ClientResponse,
-    response_text: str,
     action: str = "Request",
 ) -> None:
     status = response.status
-    message = f"{action} failed: {response_text}"
+    message = f"{action} failed"
     headers = getattr(response, "headers", None)
 
     if status == 404:
@@ -60,11 +63,11 @@ def _raise_mapped_response_error(
             headers=headers,
         )
 
-    raise aiohttp.ClientResponseError(
+    raise BadgerdocAPIError(
         request_info=response.request_info,
         history=response.history,
         status=response.status,
-        message=f"Request failed: {response_text}",
+        message=message,
     )
 
 
@@ -74,9 +77,7 @@ async def _make_json_request(
     payload: dict[str, Any] | None = None,
     params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    logger.info("Making %s request to Badgerdoc: %s", method, url)
-    logger.info("Payload: %s", payload)
-    logger.info("Params: %s", params)
+    logger.info("Making %s request to Badgerdoc", method)
 
     if not BADGERDOC_TOKEN:
         logger.warning("Badgerdoc token seems empty")
@@ -99,21 +100,8 @@ async def _make_json_request(
             allow_redirects=True,
         ) as response:
             logger.info("%s response status: %s", method, response.status)
-            logger.debug("%s response headers: %s", method, response.headers)
-
-            response_text = await response.text()
-            logger.debug("%s response body: %s", method, response_text)
-
             if response.status >= 400:
-                logger.error(
-                    "%s request failed. Status: %s, Response: %s",
-                    method,
-                    response.status,
-                    response_text,
-                )
-                _raise_mapped_response_error(
-                    response, response_text, action=method
-                )
+                _raise_mapped_response_error(response, action=method)
 
             return await response.json()
 
@@ -121,7 +109,7 @@ async def _make_json_request(
 async def _make_form_request(
     method: str, url: str, form: aiohttp.FormData
 ) -> dict[str, Any]:
-    logger.info("Making %s form request to Badgerdoc: %s", method, url)
+    logger.info("Making %s form request to Badgerdoc", method)
 
     if not BADGERDOC_TOKEN:
         logger.warning("Badgerdoc token seems empty")
@@ -139,21 +127,8 @@ async def _make_form_request(
             headers=headers,
         ) as response:
             logger.info("%s response status: %s", method, response.status)
-            logger.debug("%s response headers: %s", method, response.headers)
-
-            response_text = await response.text()
-            logger.debug("%s response body: %s", method, response_text)
-
             if response.status >= 400:
-                logger.error(
-                    "%s form request failed. Status: %s, Response: %s",
-                    method,
-                    response.status,
-                    response_text,
-                )
-                _raise_mapped_response_error(
-                    response, response_text, action=f"{method} form"
-                )
+                _raise_mapped_response_error(response, action=f"{method} form")
 
             return await response.json()
 
@@ -194,7 +169,7 @@ async def badgerdoc_download(buffer: BinaryIO, document: Any) -> None:
     if not document.file:
         raise ValueError("Document file URL is required for download")
 
-    logger.info("Downloading document file: %s", document.file)
+    logger.info("Downloading document file")
 
     if not BADGERDOC_TOKEN:
         logger.warning("Badgerdoc token seems empty")
@@ -214,18 +189,8 @@ async def badgerdoc_download(buffer: BinaryIO, document: Any) -> None:
             file_url, headers=headers, allow_redirects=True
         ) as response:
             logger.info("Download response status: %s", response.status)
-            logger.debug("Download response headers: %s", response.headers)
-
             if response.status >= 400:
-                response_text = await response.text()
-                logger.error(
-                    "Failed to download document file. Status: %s, Response: %s",
-                    response.status,
-                    response_text,
-                )
-                _raise_mapped_response_error(
-                    response, response_text, action="Download"
-                )
+                _raise_mapped_response_error(response, action="Download")
 
             async for chunk in response.content.iter_chunked(8192):
                 buffer.write(chunk)
