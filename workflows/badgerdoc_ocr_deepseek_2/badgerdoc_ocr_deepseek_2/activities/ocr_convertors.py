@@ -282,11 +282,13 @@ def _merged_list_blocks_to_hocr(
     result = [
         f'<div class="ocr_carea" id="block_{page_number}_{carea_id}" title="{bbox}">',
         f'<p class="ocr_par" id="par_{page_number}_{par_id}" title="{bbox}">',
-        f"  {list_html}",
+        f'  <span class="ocr_line" id="line_{page_number}_{line_id}" title="{bbox}">',
+        f"    {list_html}",
+        "  </span>",
         "</p>",
         "</div>",
     ]
-    return result, line_id, word_id
+    return result, line_id + 1, word_id
 
 
 def _blocks_to_hocr(
