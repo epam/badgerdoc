@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from io import BytesIO
+from typing import Any
 
 import pdfplumber
 from temporalio import activity
@@ -15,6 +16,7 @@ from badgerdoc_common.activities.document import (
     badgerdoc_update_document,
     badgerdoc_upload_document,
 )
+from badgerdoc_convert.pdf_layout import pdf_layout
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +72,13 @@ async def download_and_convert_document(document_id: int) -> PDFConvertResult:
         for page_num, page in enumerate(pdf.pages, start=1):
             image = page.to_image(resolution=IMAGE_RESOLUTION_DPI).original
             width, height = image.size
+            rendition: dict[str, Any] = {
+                "page": page_num,
+                "size": {"width": width, "height": height},
+            }
+            if (document.extension or "").lower() == "pdf":
+                rendition["pdf_layout"] = pdf_layout(page, width, height)
+                page.close()
             filename = f"{document_id}_page_{page_num}.png"
             imbuffer = BytesIO()
             image.save(imbuffer, format="PNG")
@@ -77,10 +86,7 @@ async def download_and_convert_document(document_id: int) -> PDFConvertResult:
             new_document = await badgerdoc_upload_document(
                 BadgerdocDocument(
                     name=filename,
-                    metadata={
-                        "page": page_num,
-                        "size": {"width": width, "height": height},
-                    },
+                    metadata=rendition,
                     tags=["rendition"],
                     parent_document_id=document_id,
                     extension="png",
