@@ -35,7 +35,7 @@ export const useOsdViewer = (pages?: PageSource[], options?: UseOsdViewerOptions
 
   useEffect(
     function initViewerForDocument() {
-      if (!containerRef.current) return
+      if (!containerRef.current || !tileSources?.length) return
 
       let osdViewer: OSDViewer | null = null
       const platformConfig = isMacOS() ? MACOS_OSD_CONFIG : {}
@@ -50,14 +50,21 @@ export const useOsdViewer = (pages?: PageSource[], options?: UseOsdViewerOptions
         setViewer(osdViewer)
 
         osdViewer.addHandler('open', function fitFirstPageToViewport() {
-          const firstItem = osdViewer?.world.getItemAt(0)
+          if (!osdViewer) return
+          // A partially successful collection also emits "open". Missing
+          // items would put the next page's fields on the wrong image.
+          if (osdViewer.world.getItemCount() !== tileSources.length) {
+            onLoadFailedRef.current?.()
+            return
+          }
+          const firstItem = osdViewer.world.getItemAt(0)
           if (firstItem) {
-            osdViewer?.viewport.fitBounds(firstItem.getBounds())
+            osdViewer.viewport.fitBounds(firstItem.getBounds(), true)
           }
         })
 
-        osdViewer.addHandler('open-failed', function handleOpenFailed(event) {
-          logger.warn('OSD failed to open tile source, requesting PNG fallback', event)
+        osdViewer.addHandler('open-failed', function handleOpenFailed() {
+          logger.warn('OSD failed to open tile source, requesting PNG fallback')
           onLoadFailedRef.current?.()
         })
       } catch (error) {
