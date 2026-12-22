@@ -5,6 +5,8 @@ export const ZOOM_OUT_BTN_ID = 'viewer-zoom-out'
 export const NEXT_BTN_ID = 'viewer-next'
 export const PREV_BTN_ID = 'viewer-prev'
 
+const NAVIGATOR_WIDTH = 96
+
 export const DEFAULT_OSD_CONFIG: Options = {
   showNavigationControl: false,
   // toolbar settings
@@ -19,10 +21,14 @@ export const DEFAULT_OSD_CONFIG: Options = {
   navigatorOpacity: 0.95,
   navigatorBorderColor: 'var(--border)',
   navigatorDisplayRegionColor: 'var(--primary)',
-  navigatorWidth: 120,
-  navigatorHeight: 240,
+  navigatorWidth: NAVIGATOR_WIDTH,
+  navigatorHeight: NAVIGATOR_WIDTH * 2,
   navigatorAutoFade: false,
   // viewer settings
+  // Keep the first field clear of the navigator when fitting a page. Expanding
+  // or collapsing the HTML panel must not zoom or recenter the image.
+  viewportMargins: { left: NAVIGATOR_WIDTH },
+  preserveImageSizeOnResize: true,
   visibilityRatio: 1,
   maxZoomPixelRatio: 1,
   homeFillsViewer: false,

@@ -61,7 +61,7 @@ function ToolbarContextButton({
   disabled: boolean
   onClick: () => void
   icon: ReactNode
-  children: ReactNode
+  children: string
 }) {
   return (
     <Tooltip>
@@ -72,12 +72,16 @@ function ToolbarContextButton({
             variant="ghost"
             size="sm"
             className="h-8 gap-1.5 px-2 text-xs"
+            aria-label={`${children} to context`}
             onMouseDown={(event) => event.preventDefault()}
             onClick={onClick}
             disabled={disabled}
           >
             {icon}
-            {children}
+            <span className="@max-[33rem]:hidden">
+              {children}
+              <span className="@max-[44rem]:hidden"> to context</span>
+            </span>
           </Button>
         </span>
       </TooltipTrigger>
@@ -125,8 +129,8 @@ export function ViewerToolbar({
   )
 
   return (
-    <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-border bg-card">
-      <div className="flex items-center gap-1">
+    <div className="@container flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-border bg-card">
+      <div className="flex flex-wrap items-center gap-1">
         {isLoading && <Skeleton className="h-8 w-40" />}
         {!isLoading && (showPagination || hasContextActions) && (
           <>
@@ -171,7 +175,7 @@ export function ViewerToolbar({
                     disabled={isCurrentPageContextDisabled}
                     icon={<MessageCirclePlus className="h-4 w-4" />}
                   >
-                    Add page to context
+                    Add page
                   </ToolbarContextButton>
                 )}
                 {canAddWholeDocumentToContext && onAddWholeDocumentToContext && (
@@ -181,7 +185,7 @@ export function ViewerToolbar({
                     disabled={isWholeDocumentContextDisabled}
                     icon={<Layers className="h-4 w-4" />}
                   >
-                    Add document to context
+                    Add document
                   </ToolbarContextButton>
                 )}
               </div>
@@ -189,7 +193,7 @@ export function ViewerToolbar({
           </>
         )}
       </div>
-      <div className="w-px h-5 bg-border mx-1" />
+      <div className="w-px h-5 bg-border mx-1 @max-[29rem]:hidden" />
 
       <div className="flex items-center gap-1">
         {isLoading ? (
