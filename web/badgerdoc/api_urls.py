@@ -26,6 +26,7 @@ from badgerdoc.views.extraction_page import (
     get_latest_extraction_pages,
     list_extraction_pages,
 )
+from badgerdoc.views.filled_pdf import download_filled_pdf
 from badgerdoc.views.task import (
     create_task,
     get_task_by_id,
@@ -47,6 +48,11 @@ from badgerdoc.views.workflow import (
 
 urlpatterns = [
     path("document/", create_document, name="document-upload"),
+    path(
+        "document/<int:document_id>/extraction/<int:extraction_id>/filled.pdf",
+        download_filled_pdf,
+        name="document-filled-pdf",
+    ),
     path(
         "document/<int:document_id>/chunk/page/<int:page_num>/extraction/<int:extraction_id>/xpath/<path:xpath>",
         get_document_chunk,
