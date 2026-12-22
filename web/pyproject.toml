@@ -19,6 +19,8 @@ dependencies = [
     "hocr-spec>=0.2.0",
     "lxml>=6.0.2",
     "pillow>=11.0.0",
+    "pdfminer.six>=20260107",
+    "pypdf>=7.4.2",
 ]
 
 [project.optional-dependencies]
