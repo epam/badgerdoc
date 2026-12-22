@@ -10,6 +10,7 @@ import { CollectionViewer } from '@/components/collection-viewer/collection-view
 import { Button } from '@/components/ui/button'
 import { TaskNotFoundPage, DocumentNotFoundPage } from '@/components/not-found'
 import { APIError } from '@/shared/api/client'
+import { PDF_EDIT_TAG } from '@/shared/api/badgerdoc/types'
 import {
   extractionPagesKeys,
   useWorkspaceDocument,
@@ -73,23 +74,27 @@ export function WorkspacePage() {
   const documentId = taskData?.document?.id ? String(taskData.document.id) : (params.id ?? '')
   const currentStatusId = taskData?.status?.id ?? 0
 
-  // Fetch extraction tags (dynamic tabs)
+  // PDF edits live in the viewer. The generic editor must never own their draft,
+  // even when a URL explicitly requests the storage tag.
   const { data: extractionTags, isLoading: tagsLoading } = useTags()
 
   const orderedExtractionTags = useMemo(
-    () => [...(extractionTags ?? [])].sort((a, b) => (a.order || 0) - (b.order || 0)),
+    () =>
+      (extractionTags ?? [])
+        .filter(({ tag }) => tag !== PDF_EDIT_TAG)
+        .sort((a, b) => (a.order || 0) - (b.order || 0)),
     [extractionTags]
   )
-  const requestedTab = search.tag === 'overview' ? undefined : search.tag
-  const activeTab = requestedTab || AGENT_TAB_ID
+  const reservedTag = search.tag === 'overview' || search.tag === PDF_EDIT_TAG
+  const activeTab = reservedTag ? AGENT_TAB_ID : search.tag || AGENT_TAB_ID
   const isAgentTab = activeTab === AGENT_TAB_ID
   const hasExtractionTags = orderedExtractionTags.length > 0
   const taskFilters = useMemo(() => taskFiltersFromSearch(search), [search])
   const taskFiltersSearch = useMemo(() => taskFiltersToSearch(taskFilters), [taskFilters])
 
-  // Strip legacy ?tag=overview from the URL so it doesn't linger in bookmarks
+  // Strip internal and legacy tags so they don't linger in bookmarks.
   useEffect(() => {
-    if (search.tag !== 'overview') return
+    if (!reservedTag) return
     const rest = { ...search }
     delete rest.tag
     void navigate({
@@ -97,7 +102,7 @@ export function WorkspacePage() {
       search: rest,
       replace: true,
     })
-  }, [search, navigate])
+  }, [reservedTag, search, navigate])
 
   // Use extraction tab IDs directly as tag names for API calls (tags have hyphens, not spaces).
   const activeTagName = !isAgentTab && activeTab ? activeTab : undefined
@@ -541,10 +546,11 @@ export function WorkspacePage() {
         <SplitView
           left={
             <CollectionViewer
-              documentId={documentId?.toString() || ''}
+              key={documentId}
+              sourceDocument={document}
               currentPage={currentPage}
               onPageChange={setCurrentPage}
-              onHighlightClick={(highlightId) => setActiveBlockId(highlightId)}
+              onHighlightClick={setActiveBlockId}
               activeHighlightId={activeBlockId}
               highlights={viewerHighlights}
               isEditMode={canUseEditingMode && isEditMode}

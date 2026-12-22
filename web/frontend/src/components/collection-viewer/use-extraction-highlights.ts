@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import OpenSeadragon, { Rect, Viewer } from 'openseadragon'
-import { OverlayBox } from '@/shared/api/badgerdoc/types'
+import type { OverlayBox, PdfLayout } from '@/shared/api/badgerdoc/types'
+import { createPdfOverlay } from './pdf-overlay'
 import { logger } from '@/shared/logger'
 import {
   type NormalizedBBox,
@@ -19,6 +20,8 @@ import {
 
 export interface UseExtractionHighlightsOptions {
   viewer: Viewer | null
+  layouts: Record<number, PdfLayout>
+  acceptedValues: Record<string, string>
   overlayItems: Record<number, OverlayBox[]>
   selectedHighlightId: string | null
   isEditMode: boolean
@@ -116,6 +119,8 @@ function createEditTracker(
 
 export const useExtractionHighlights = ({
   viewer,
+  layouts,
+  acceptedValues,
   overlayItems,
   selectedHighlightId,
   isEditMode,
@@ -144,6 +149,11 @@ export const useExtractionHighlights = ({
         const pageCount = viewer.world.getItemCount()
         for (let pageIndex = 0; pageIndex < pageCount; pageIndex++) {
           const pageBounds = viewer.world.getItemAt(pageIndex).getBounds()
+          const layout = layouts[pageIndex + 1]
+          if (layout?.status === 'ready' && layout.words?.length) {
+            const text = createPdfOverlay(layout, acceptedValues)
+            if (text) viewer.addOverlay(text, pageBounds)
+          }
 
           for (const overlayBox of overlayItems[pageIndex + 1] ?? []) {
             const isSelected = selectedHighlightId === overlayBox.id
@@ -202,6 +212,8 @@ export const useExtractionHighlights = ({
     [
       overlayItems,
       viewer,
+      layouts,
+      acceptedValues,
       onHighlightClick,
       selectedHighlightId,
       isEditMode,

@@ -3,6 +3,9 @@ import { useViewerNavigation } from '@/components/collection-viewer/use-viewer-n
 import { useOsdViewer } from '@/components/collection-viewer/use-osd-viewer'
 import { OverlayBox, PageSource } from '@/shared/api/badgerdoc/types'
 import { useDocumentPages } from '@/shared/api/hooks/use-document-workspace'
+import type { Document } from '@/shared/types/api'
+import { usePdfEdits } from '@/features/workspace/hooks/use-pdf-edits'
+import { PdfFields } from '@/features/workspace/components/pdf-fields'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useExtractionHighlights } from '@/components/collection-viewer/use-extraction-highlights'
 import { useCurrentPageSync } from '@/components/collection-viewer/use-current-page-sync'
@@ -15,7 +18,7 @@ import { toast } from 'sonner'
 import { useTouchNavigation } from './use-touch-navigation'
 
 interface CollectionViewerProps {
-  documentId: string
+  sourceDocument: Document
   currentPage: number
   onPageChange: Dispatch<SetStateAction<number>>
   onHighlightClick: (termId: string) => void
@@ -38,7 +41,7 @@ interface CollectionViewerProps {
 }
 
 export function CollectionViewer({
-  documentId,
+  sourceDocument,
   highlights,
   activeHighlightId,
   onHighlightClick,
@@ -52,21 +55,18 @@ export function CollectionViewer({
   createdHighlightIds,
   pageChatContext,
 }: CollectionViewerProps) {
-  const { data: pages, isLoading } = useDocumentPages(documentId)
+  const documentId = sourceDocument.id
+  const { data: pages, isLoading } = useDocumentPages(documentId, sourceDocument.pageCount)
+  const pdf = usePdfEdits({ documentId, document: sourceDocument })
   const [isDownloading, setIsDownloading] = useState(false)
   const adapter = getApiAdapter()
 
   // Runtime PNG fallback: when /dzi/ returns URLs but OpenSeadragon fails to
   // actually open the tiled source (broken/missing assets in storage), we
-  // fetch PNG renditions and rebuild the viewer with them. Reset whenever the
-  // document changes.
+  // fetch PNG renditions and rebuild the viewer with them. The viewer is
+  // keyed by document, so late results cannot replace another document.
   const [runtimeFallbackPages, setRuntimeFallbackPages] = useState<PageSource[] | null>(null)
   const runtimeFallbackRequestedRef = useRef(false)
-  useEffect(() => {
-    setRuntimeFallbackPages(null)
-    runtimeFallbackRequestedRef.current = false
-  }, [documentId])
-
   const handleOsdLoadFailed = useCallback(() => {
     if (runtimeFallbackRequestedRef.current) return
     runtimeFallbackRequestedRef.current = true
@@ -76,8 +76,8 @@ export function CollectionViewer({
       .then((sources) => {
         setRuntimeFallbackPages(sources)
       })
-      .catch((error) => {
-        logger.error('Failed to fetch PNG renditions for OSD fallback', error)
+      .catch(() => {
+        logger.error('Failed to fetch PNG renditions for OSD fallback')
         // Stop retrying for this document; the viewer will stay empty rather
         // than thrash the open-failed event in a loop.
         setRuntimeFallbackPages([])
@@ -91,7 +91,7 @@ export function CollectionViewer({
   })
   // When tiled (DZI) assets are unavailable, the viewer falls back to PNG
   // rendering via OpenSeadragon's simple image source. In that mode the page
-  // is read-only: no overlays, no edit mode, no area selection.
+  // is read-only. Keep accepted PDF text visible, but disable box editing.
   const isPngFallback =
     (effectivePages?.length ?? 0) > 0 && effectivePages!.every((p) => p.type === 'image')
   const effectiveCanUseEditMode = canUseEditMode && !isPngFallback
@@ -102,6 +102,8 @@ export function CollectionViewer({
 
   useExtractionHighlights({
     viewer,
+    layouts: pdf.layouts,
+    acceptedValues: pdf.acceptedValues,
     overlayItems: isPngFallback ? emptyOverlays : highlights,
     selectedHighlightId: isPngFallback ? null : activeHighlightId,
     isEditMode: effectiveIsEditMode,
@@ -213,12 +215,13 @@ export function CollectionViewer({
         isDownloading={isDownloading}
         pageChatContext={pageChatContext}
       />
+      <PdfFields pdf={pdf} currentPage={currentPage} />
       {isLoading ? (
         <Skeleton className="h-6 w-96" />
       ) : (
         <div
           ref={containerRef}
-          className={cn('relative w-full h-full bg-background', {
+          className={cn('relative w-full min-h-0 flex-1 bg-background', {
             'cursor-crosshair': effectiveIsEditMode,
           })}
           role="region"
